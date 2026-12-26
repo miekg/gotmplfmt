@@ -302,6 +302,11 @@ func (l *Lexer) lexText() {
 			l.backup()
 		}
 		if r == '<' {
+			// Inside <script> and <style> only the closing tag ends the content; a '<' elsewhere
+			// is part of the code, e.g. the string "a<b", and must be left alone.
+			if l.inRawTag && !l.atRawTagClose() {
+				continue
+			}
 			r2 := l.next()
 			if r2 == '/' || unicode.IsLetter(r2) {
 				l.backup()
@@ -318,6 +323,14 @@ func (l *Lexer) lexText() {
 	if l.pos > l.start {
 		l.emit(TokenText)
 	}
+}
+
+// atRawTagClose reports whether the input at l.pos, just after a '<', continues with the closing tag of the
+// raw tag we are in, "/script" or "/style".
+func (l *Lexer) atRawTagClose() bool {
+	rest := l.input[l.pos:]
+	prefix := "/" + l.rawTagName
+	return len(rest) >= len(prefix) && strings.EqualFold(rest[:len(prefix)], prefix)
 }
 
 // lexTemplate scans a template tag.
