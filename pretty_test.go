@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -46,5 +47,23 @@ func TestPretty(t *testing.T) {
 				t.Errorf("TestPretty (%s) mismatch (-want +got):\n%s", f.Name(), diff)
 			}
 		})
+	}
+}
+
+// The content of <script> and <style> is kept as written, also when it holds a '<', for instance in a string.
+func TestRawTagKeepsLessThan(t *testing.T) {
+	for _, in := range []string{
+		"<script>\nvar s = \"a<b\";\nif (x<y && z>w) {}\n</script>\n",
+		"<script>\nvar s = \"<div>\";\n</script>\n",
+		"<style>\na > b::after { content: \"<b>\" }\n</style>\n",
+	} {
+		b := &bytes.Buffer{}
+		PrettyDumb(NewSuppressWriter(b), NewLexer(in).Lex())
+		out := b.String()
+		for _, line := range strings.Split(in, "\n") {
+			if line != "" && !strings.Contains(out, line+"\n") {
+				t.Errorf("line %q of %q was changed, got %q", line, in, out)
+			}
+		}
 	}
 }
